@@ -53,3 +53,27 @@ def addStudent(payload:StudentRequest,session:Session=Depends(get_db)):
     raise
   finally:
     session.close()
+
+class UpdateStudentRequest(BaseModel):
+  Id:int 
+  Name:str
+  Email:str
+
+@router.put('/update')
+def updateStudent(payload:UpdateStudentRequest,session:Session=Depends(get_db)):
+    try:
+      existStudent=session.query(db.Student).filter(db.Student.Id==payload.Id).first()
+      if existStudent:
+        existStudent.Name=payload.Name
+        existStudent.Email=payload.Email
+        session.commit()
+        session.refresh(existStudent)
+      else:
+        raise HTTPException(status_code=404, detail="Student not found")
+      result=jsonable_encoder(existStudent)
+      return{"data":result}
+    except:
+      session.rollback()
+      raise
+    finally:
+      session.close()
