@@ -1,5 +1,5 @@
 import random
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -12,16 +12,13 @@ router=APIRouter(
   tags=['student']
 )
 
-@router.get('/get')
+@router.get('/getStudent')
 def getStudent(session:Session=Depends(get_db)):
   try:
     students=session.query(db.Student).all()
     return{"data":students}
-  except HTTPException:
-    session.rollback()
+  except:
     raise
-  finally:
-    session.close()
 
 
 
@@ -29,7 +26,7 @@ class StudentRequest(BaseModel):
   Name:str
   Email:str
 
-@router.post('/add')
+@router.post('/addStudent')
 def addStudent(payload:StudentRequest,session:Session=Depends(get_db)):
   try:
     student_exist=session.query(db.Student).filter(func.lower(db.Student.Email)==func.lower(payload.Email)).first()
@@ -45,21 +42,17 @@ def addStudent(payload:StudentRequest,session:Session=Depends(get_db)):
 
     session.add(newStudent)
     session.commit()
-    result=jsonable_encoder(newStudent)
-    return{"data":result}
+    return{"data":"Student added successfully"}
   
   except HTTPException:
-    session.rollback()
-    raise
-  finally:
-    session.close()
+    raise 
 
 class UpdateStudentRequest(BaseModel):
   Id:int 
   Name:str
   Email:str
 
-@router.put('/update')
+@router.put('/updateStudent')
 def updateStudent(payload:UpdateStudentRequest,session:Session=Depends(get_db)):
     try:
       existStudent=session.query(db.Student).filter(db.Student.Id==payload.Id).first()
@@ -72,8 +65,22 @@ def updateStudent(payload:UpdateStudentRequest,session:Session=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Student not found")
       result=jsonable_encoder(existStudent)
       return{"data":result}
-    except:
-      session.rollback()
+    except HTTPException:
       raise
-    finally:
-      session.close()
+
+class DeleteStudentRequest(BaseModel):
+  Id:int
+
+@router.post('/deleteStudent')
+async def deleteStudent(payload:DeleteStudentRequest, session:Session=Depends(get_db)):
+  try:
+    existStudent=session.query(db.Student).filter(db.Student.Id==payload.Id).first()
+
+    if not existStudent:
+      raise HTTPException(status_code=404, detail="Student not found")
+    
+    session.delete(existStudent)
+    session.commit()
+    return{"data":"Student deleted successfully"}
+  except HTTPException:
+    raise
